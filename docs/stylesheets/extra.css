@@ -31,15 +31,30 @@
   white-space: nowrap;
 }
 
+/* Таблицы внутри раскрывающихся блоков <details> не выходят за рамку контейнера */
+.md-typeset details .md-typeset__scrollwrap,
+.md-typeset details .md-typeset__table {
+  max-width: 100%;
+}
+
+.md-typeset details table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.74rem;
+}
+
 /* Выравнивание и высокая контрастность диаграмм Mermaid в светлой и тёмной темах */
 .md-typeset .mermaid {
   text-align: center;
   margin: 1.25rem 0;
 }
 
+/* Подписи блоков alt / else / loop на диаграммах последовательности в тёмной теме */
 [data-md-color-scheme="slate"] {
-  --md-mermaid-sequence-loop-fg-color: var(--md-code-fg-color);
-  --md-mermaid-sequence-label-fg-color: var(--md-code-fg-color);
+  --md-mermaid-label-fg-color: #e3e6ef;
+  --md-mermaid-sequence-label-fg-color: #e3e6ef;
+  --md-mermaid-sequence-loop-fg-color: #e3e6ef;
+  --md-mermaid-sequence-loop-border-color: var(--md-accent-fg-color);
   --md-mermaid-sequence-message-fg-color: var(--md-code-fg-color);
   --md-mermaid-sequence-actor-fg-color: var(--md-code-fg-color);
 }

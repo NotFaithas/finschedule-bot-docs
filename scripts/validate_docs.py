@@ -3,7 +3,8 @@
 
 Проверяет:
 1. Отсутствие артефактов экранирования `\\|` внутри инлайн-кода и целостность таблиц Markdown.
-2. Наличие атрибута `{ data-search-exclude }` и структурную целостность блоков диаграмм Mermaid.
+2. Наличие атрибута `{ data-search-exclude }` и структурную целостность блоков диаграмм Mermaid
+   (с поддержкой YAML-конфигурации `--- ... ---` в начале блока Mermaid).
 3. Наличие обязательных реквизитов ЕСПД и раздела «Аннотация» в трёх программных документах.
 """
 
@@ -28,6 +29,20 @@ FENCE_CLOSE_RE = re.compile(r"^\s*```\s*$")
 VALID_MERMAID_TYPES = ("flowchart ", "graph ", "sequenceDiagram", "erDiagram", "stateDiagram", "classDiagram")
 MERMAID_BLOCK_OPEN_RE = re.compile(r"^\s*(subgraph|alt|loop|opt|par|critical|rect)\b")
 MERMAID_BLOCK_CLOSE_RE = re.compile(r"^\s*end\s*$")
+
+
+def strip_mermaid_frontmatter(lines: list[str]) -> list[str]:
+    """Удаляет опциональный YAML-заголовок `--- ... ---` в начале блока Mermaid."""
+    idx = 0
+    while idx < len(lines) and not lines[idx].strip():
+        idx += 1
+    if idx < len(lines) and lines[idx].strip() == "---":
+        idx += 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines) and lines[idx].strip() == "---":
+            return lines[idx + 1 :]
+    return lines
 
 
 def check_markdown_files() -> list[str]:
@@ -77,11 +92,9 @@ def check_markdown_files() -> list[str]:
                     mermaid_lines.append(line)
                 continue
 
-            # Проверка отсутствия `\|` внутри бэктиков
             if INLINE_ESCAPED_PIPE_RE.search(line):
                 errors.append(f"{rel}:{idx}: обнаружен экранированный слеш '\\|' внутри инлайн-кода")
 
-            # Проверка числа колонок в таблицах Markdown
             if stripped.startswith("|") and stripped.endswith("|"):
                 cols = len([c for c in re.split(r"(?<!\\)\|", stripped)[1:-1]])
                 if table_cols is None:
@@ -101,9 +114,10 @@ def check_markdown_files() -> list[str]:
 
 def validate_mermaid_block(rel: pathlib.Path, start_line: int, lines: list[str]) -> list[str]:
     errors: list[str] = []
+    body_lines = strip_mermaid_frontmatter(lines)
     content_lines = [
         ln.strip()
-        for ln in lines
+        for ln in body_lines
         if ln.strip() and not ln.strip().startswith("%%")
     ]
     if not content_lines:
@@ -143,7 +157,7 @@ def check_espd_requisites() -> list[str]:
         "Обозначение программы:",
         "`RU.ТРПО.00001-01`",
         "Исполнитель:",
-        "Согласовано / Принято к защите:",
+        "Представлено на согласование:",
         "Статус документа:",
         "## Аннотация",
     ]
