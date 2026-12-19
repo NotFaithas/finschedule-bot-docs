@@ -1,0 +1,40 @@
+/* Стилизация таблиц и штампов реквизитов под стандарты ЕСПД */
+.md-typeset table:not([class]) {
+  font-size: 0.82rem;
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: rgba(63, 81, 181, 0.12);
+  font-weight: 600;
+}
+
+/* Аккуратная выгрузка любого документа в PDF через Печать браузера (Ctrl+P) */
+@media print {
+  .md-header,
+  .md-tabs,
+  .md-sidebar,
+  .md-footer,
+  .md-top {
+    display: none !important;
+  }
+
+  .md-main__inner,
+  .md-content {
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .md-typeset h1,
+  .md-typeset h2,
+  .md-typeset h3 {
+    page-break-after: avoid;
+  }
+
+  .md-typeset table,
+  .md-typeset pre,
+  .md-typeset .admonition {
+    page-break-inside: avoid;
+  }
+}

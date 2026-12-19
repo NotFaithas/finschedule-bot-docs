@@ -1,0 +1,53 @@
+name: Сборка и публикация документации (Docs-as-Code)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Проверка ссылок и сборка MkDocs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получение исходных текстов документации
+        uses: actions/checkout@v4
+
+      - name: Настройка окружения Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Установка зависимостей сборки
+        run: pip install -r requirements.txt
+
+      - name: Строгая сборка сайта (контроль целостности и ссылок)
+        run: mkdocs build --strict
+
+      - name: Подготовка артефакта для GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+  deploy:
+    name: Публикация на GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Деплой портала документации
+        id: deployment
+        uses: actions/deploy-pages@v4

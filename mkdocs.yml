@@ -1,0 +1,68 @@
+site_name: "ПС «ФинРасписание-Бот» — Документация (ГОСТ 19 / Docs-as-Code)"
+site_description: "Комплект программной документации Telegram-бота расписания учебных групп Финансового университета (концепция Docs-as-Code)"
+site_author: "Сергеев Игорь Дмитриевич (ТРПО23-2)"
+
+theme:
+  name: material
+  language: ru
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-7
+        name: Переключить на тёмную тему
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-4
+        name: Переключить на светлую тему
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - def_list
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - "О проекте и Docs-as-Code": index.md
+  - "Техническое задание (ГОСТ 19.201)": tz.md
+  - "Описание программы (ГОСТ 19.402)": program-description.md
+  - "Руководство программиста (ГОСТ 19.504)": programmer-guide.md
+  - "Лист регистрации изменений": changelog.md
+
+extra:
+  generator: false
+
+copyright: "Финансовый университет при Правительстве РФ · Группа ТРПО23-2 · Сергеев Игорь Дмитриевич · 2026"
