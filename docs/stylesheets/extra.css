@@ -1,4 +1,4 @@
-/* Стилизация таблиц и штампов реквизитов под стандарты ЕСПД */
+/* Стилизация таблиц и блоков реквизитов под стандарты ЕСПД */
 .md-typeset table:not([class]) {
   font-size: 0.82rem;
   border-collapse: collapse;
@@ -10,7 +10,41 @@
   font-weight: 600;
 }
 
-/* Аккуратная выгрузка любого документа в PDF через Печать браузера (Ctrl+P) */
+/* Устранение рваных переносов внутри дат, имён файлов и шифров ЕСПД */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.md-typeset table:not([class]) td:first-child code,
+.md-typeset table:not([class]) td:nth-child(2) code,
+.md-typeset table:not([class]) td:nth-child(4) code {
+  white-space: nowrap;
+}
+
+/* Фиксация узких метаданных в 5- и 6-колоночных реестрах (ЛРИ и состав комплекта) */
+.md-typeset table:not([class]) tr:has(> td:nth-child(5)) > td:nth-child(3) code,
+.md-typeset table:not([class]) tr:has(> td:nth-child(6)) > td:nth-child(1),
+.md-typeset table:not([class]) tr:has(> td:nth-child(6)) > td:nth-child(2),
+.md-typeset table:not([class]) tr:has(> td:nth-child(6)) > td:nth-child(3),
+.md-typeset table:not([class]) tr:has(> td:nth-child(6)) > td:nth-child(6) {
+  white-space: nowrap;
+}
+
+/* Выравнивание и высокая контрастность диаграмм Mermaid в светлой и тёмной темах */
+.md-typeset .mermaid {
+  text-align: center;
+  margin: 1.25rem 0;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-mermaid-sequence-loop-fg-color: var(--md-code-fg-color);
+  --md-mermaid-sequence-label-fg-color: var(--md-code-fg-color);
+  --md-mermaid-sequence-message-fg-color: var(--md-code-fg-color);
+  --md-mermaid-sequence-actor-fg-color: var(--md-code-fg-color);
+}
+
+/* Ознакомительная выгрузка страниц в PDF через Печать браузера (Ctrl+P) */
 @media print {
   .md-header,
   .md-tabs,

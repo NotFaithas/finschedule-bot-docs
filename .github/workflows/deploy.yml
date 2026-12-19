@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Проверка ссылок и сборка MkDocs
+    name: Нормоконтроль, проверка ссылок и сборка MkDocs
     runs-on: ubuntu-latest
     steps:
       - name: Получение исходных текстов документации
@@ -32,7 +32,10 @@ jobs:
       - name: Установка зависимостей сборки
         run: pip install -r requirements.txt
 
-      - name: Строгая сборка сайта (контроль целостности и ссылок)
+      - name: Автоматический нормоконтроль таблиц, Mermaid и реквизитов ЕСПД
+        run: python scripts/validate_docs.py
+
+      - name: Строгая сборка сайта (контроль конфигурации и целостности ссылок)
         run: mkdocs build --strict
 
       - name: Подготовка артефакта для GitHub Pages

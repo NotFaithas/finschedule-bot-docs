@@ -9,15 +9,13 @@ theme:
   name: material
   language: ru
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
+    - scheme: default
       primary: indigo
       accent: blue
       toggle:
         icon: material/brightness-7
         name: Переключить на тёмную тему
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
+    - scheme: slate
       primary: indigo
       accent: blue
       toggle:
