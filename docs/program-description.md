@@ -7,6 +7,7 @@
     - **Организация-разработчик:** Финансовый университет при Правительстве Российской Федерации
     - **Исполнитель:** Сергеев Игорь Дмитриевич, группа **ТРПО23-2**
     - **Основание:** [Техническое задание `RU.ТРПО.00001-01 ТЗ`](tz.md)
+    - **Статус документа:** Утверждён (редакция `1.0.4`, Изм. 4 от `19.12.2026`)
 
 ## Аннотация
 
@@ -18,7 +19,7 @@
 
 ### 1.1. Обозначение и наименование программы
 - **Обозначение программы:** `RU.ТРПО.00001-01`.
-- **Наименование программы:** Программное средство **«Telegram-бот расписания учебных групп ВУЗа»** (краткое наименование — **ПС «ФинРасписание-Бот»**, идентификатор пакета — `finschedule_bot`).
+- **Наименование программы:** Программное средство **«Telegram-бот расписания учебных групп ВУЗа»** (краткое наименование — **ПС «ФинРасписание-Бот»**, шифр проекта — `FinScheduleBot`, учётное имя бота в Telegram — `@FinScheduleBot`, имя исполняемого Python-пакета — `finschedule_bot`).
 
 ### 1.2. Программное обеспечение, необходимое для функционирования
 Для штатного функционирования программы требуется следующий состав системного и прикладного программного обеспечения:
@@ -81,7 +82,7 @@ flowchart TD
 | Модуль / файл | Назначение компонента |
 | :--- | :--- |
 | `finschedule_bot/__main__.py` | Точка входа: загрузка конфигурации, инициализация БД, HTTP-клиента и запуск цикла обработки событий |
-| `finschedule_bot/config.py` | Модель настроек `Settings` (`BOT_TOKEN`, `SCHEDULE_BASE_URL`, `HTTP_TIMEOUT_SEC`, `AUTO_CACHE_WEEK_DEFAULT`, `AUTO_CACHE_INTERVAL_HOURS`, `DB_PATH`, `TIMEZONE`) |
+| `finschedule_bot/config.py` | Модель настроек `Settings` (`BOT_TOKEN`, `SCHEDULE_BASE_URL`, `HTTP_TIMEOUT_SEC`, `CACHE_TTL_MIN`, `AUTO_CACHE_WEEK_DEFAULT`, `AUTO_CACHE_INTERVAL_HOURS`, `DB_PATH`, `TIMEZONE`) |
 | `finschedule_bot/middlewares/auth.py` | Промежуточный слой `RoleAuthMiddleware`: определяет эффективную роль отправителя (`CHAT_ADMIN`, `DELEGATED_EDITOR`, `GROUP_MEMBER`) |
 | `finschedule_bot/handlers/admin.py` | Обработчики команд управления чатом (`/setgroup`, `/autocache`, `/grant`, `/revoke`, `/admins`) и сервисного события миграции `group → supergroup` (`migrate_to_chat_id`) |
 | `finschedule_bot/handlers/schedule.py` | Обработчики пользовательских команд расписания и нажатий inline-кнопок (`CallbackQuery`), формирование выпадающих уведомлений `answerCallbackQuery` |
@@ -127,14 +128,14 @@ erDiagram
     }
 ```
 
-При каждом успешном онлайн-обращении сервис выгружает расписание группы на **14-дневное окно** и выполняет пакетный транзакционный `UPSERT` подневных строк `(group_code, lesson_date)`. Дополнительно для чатов с активным параметром `auto_cache_week = 1` фоновый воркер `AutoCacheWorker` каждые `AUTO_CACHE_INTERVAL_HOURS` часов автоматически обновляет подневные записи текущей учебной недели, исключая отсутствие данных в кэше при отказе (недоступности) сайта ВУЗа.
+При каждом успешном онлайн-обращении сервис выгружает расписание группы на **14-дневное окно** и выполняет пакетный транзакционный `UPSERT` подневных строк `(group_code, lesson_date)` (для выходных и свободных от занятий дней сохраняется пустой JSON-массив `"[]"`, что позволяет достоверно отличать отсутствие пар от отсутствия кэша `NULL`). Дополнительно фоновый воркер `AutoCacheWorker` каждые `AUTO_CACHE_INTERVAL_HOURS` часов выбирает уникальные коды групп с активным параметром (`SELECT DISTINCT group_code FROM chats WHERE auto_cache_week = 1`) и обновляет подневные записи текущей учебной недели без дублирования запросов к сайту ВУЗа.
 
 ---
 
 ### 3.3. Алгоритм проверки и делегирования прав в групповом чате
 При поступлении административной команды (`/setgroup`, `/autocache`, `/grant`, `/revoke`) модуль `RoleAuthMiddleware` вычисляет роль пользователя по следующему детерминированному правилу:
 
-1. Если тип чата `private` — пользователю присваивается право настройки собственной привязки группы (команды `/grant` и `/revoke` в личном чате блокируются с подсказкой о применимости только в группах).
+1. Если тип чата `private` — пользователю присваивается право настройки собственного диалога (`/setgroup`, `/autocache`), а команды `/grant` и `/revoke` блокируются с подсказкой о применимости только в группах.
 2. Если тип чата `group` или `supergroup`:
     - выполняется вызов `bot.get_chat_member(chat_id, user_id)`;
     - если статус участника равен `left` или `kicked` (пользователь покинул группу или исключён) — любые привилегии отклоняются независимо от содержимого локальной БД;
@@ -157,28 +158,32 @@ sequenceDiagram
     participant Cache as SQLite (schedule_cache)
     participant VUZ as Сайт расписания ВУЗа
 
-    User->>TG: Нажатие inline-кнопки "На сегодня" (CallbackQuery)
-    TG->>Bot: callback_query (sched:today)
-    Bot->>Cache: Чтение привязки group_code для chat_id
-    Cache-->>Bot: group_code = "ТРПО23-2"
-    Bot->>VUZ: HTTPS GET 14-дневного окна расписания (timeout = 2.5 с)
+    User->>TG: Нажатие inline-кнопки периода (CallbackQuery)
+    TG->>Bot: callback_query (sched:today или sched:refresh)
+    Bot->>Cache: Чтение group_code и проверка свежести кэша (lesson_date = today)
 
-    alt Сайт ВУЗа доступен (HTTP 200 OK)
-        VUZ-->>Bot: Актуальный JSON расписания
-        Bot->>Cache: Пакетный UPSERT по lesson_date в schedule_cache (fetched_at = now)
-        Bot->>TG: answerCallbackQuery() + обновление текста сообщения
-        TG-->>User: Актуальное расписание группы ТРПО23-2
-    else Сайт ВУЗа недоступен (Timeout > 2.5 с / NetworkError / HTTP 5xx / активен Circuit Breaker 60 с)
-        VUZ--xBot: Ошибка соединения или HTTP 502/503/504
-        Bot->>Cache: SELECT payload_json, fetched_at FROM schedule_cache WHERE lesson_date = today
-        alt Запись найдена в локальном кэше
-            Cache-->>Bot: Последнее известное расписание + fetched_at
-            Bot->>TG: answerCallbackQuery(show_alert=true, text="Сайт ВУЗа недоступен...")
-            Bot->>TG: Отрисовка расписания из кэша с отметкой времени копии
-            TG-->>User: Выпадающее (всплывающее) окно предупреждения + последнее расписание
-        else Кэш для данного периода пуст
-            Cache-->>Bot: NULL
-            Bot->>TG: answerCallbackQuery(show_alert=true, text="ERR-EXT-002: Сайт ВУЗа недоступен, сохранённая копия отсутствует")
+    alt Кэш свежий (возраст < CACHE_TTL_MIN) и кнопка != refresh
+        Cache-->>Bot: Актуальный JSON из локального кэша
+        Bot->>TG: answerCallbackQuery() + мгновенный вывод без нагрузки на сайт ВУЗа
+        TG-->>User: Расписание группы ТРПО23-2
+    else Кэш старше CACHE_TTL_MIN или нажата кнопка "Обновить" (sched:refresh)
+        Bot->>VUZ: HTTPS GET 14-дневного окна расписания (timeout = 2.5 с)
+        alt Сайт ВУЗа доступен (HTTP 200 OK)
+            VUZ-->>Bot: Актуальный JSON расписания (или [] для выходного дня)
+            Bot->>Cache: Пакетный UPSERT по lesson_date в schedule_cache (fetched_at = now)
+            Bot->>TG: answerCallbackQuery() + обновление текста сообщения
+            TG-->>User: Актуальное расписание группы ТРПО23-2
+        else Сайт ВУЗа недоступен (Timeout > 2.5 с / NetworkError / HTTP 5xx / активен Circuit Breaker 60 с)
+            VUZ--xBot: Ошибка соединения или HTTP 502/503/504
+            alt Запись за дату ранее сохранялась в schedule_cache
+                Cache-->>Bot: Последнее известное расписание + fetched_at
+                Bot->>TG: answerCallbackQuery(show_alert=true, text="Сайт ВУЗа недоступен...")
+                Bot->>TG: Отрисовка расписания из кэша с отметкой времени копии
+                TG-->>User: Выпадающее (всплывающее) окно предупреждения + последнее расписание
+            else Кэш для данной даты пуст (NULL)
+                Cache-->>Bot: NULL
+                Bot->>TG: answerCallbackQuery(show_alert=true, text="ERR-EXT-002: Сайт ВУЗа недоступен, сохранённая копия отсутствует")
+            end
         end
     end
 ```
@@ -226,7 +231,7 @@ python -m finschedule_bot
 
 1. **Параметры конфигурации (`.env`):** строковые и числовые переменные окружения, считываемые однократно при старте процесса (подробная спецификация приведена в [Руководстве программиста](programmer-guide.md)).
 2. **События пользователей от Telegram Bot API (`JSON` по `HTTPS`):**
-    - текстовые команды в объекте `Message`: `/start`, `/help`, `/setgroup <КОД>`, `/autocache <on|off>`, `/grant` (reply или аргумент), `/revoke` (reply или аргумент), `/admins`, `/schedule`, `/today`, `/tomorrow`, `/week`, `/nextweek` (в групповых чатах поддерживается как краткая форма `/today`, так и форма с упоминанием имени бота `/today@FinScheduleBot`);
+    - текстовые команды в объекте `Message`: `/start`, `/help`, `/setgroup <КОД>`, `/autocache [on|off]`, `/grant` (reply или аргумент), `/revoke` (reply или аргумент), `/admins`, `/schedule`, `/today`, `/tomorrow`, `/week`, `/nextweek` (в групповых чатах поддерживается как краткая форма `/today`, так и форма с упоминанием имени бота `/today@FinScheduleBot`);
     - события нажатия inline-кнопок в объекте `CallbackQuery` с компактной строкой `callback_data` фиксированного формата `sched:<period>`, где `<period>` принимает одно из значений `today`, `tomorrow`, `week`, `nextweek`, `refresh` (размер до 64 байт согласно ограничению Telegram API).
 3. **Данные расписания от веб-портала ВУЗа (`JSON` по `HTTPS`, `UTF-8`):** массив объектов учебных пар группы за выбранный интервал дат, содержащий дату занятия, время начала и окончания, наименование дисциплины, вид учебной работы (лекция / семинар / практическое занятие), номер аудитории (или признак дистанционного занятия) и ФИО преподавателя.
 
