@@ -1,6 +1,9 @@
 site_name: "ПС «ФинРасписание-Бот» — Документация (ГОСТ 19 / Docs-as-Code)"
 site_description: "Комплект программной документации Telegram-бота расписания учебных групп Финансового университета (концепция Docs-as-Code)"
 site_author: "Сергеев Игорь Дмитриевич (ТРПО23-2)"
+site_url: "https://notfaithas.github.io/finschedule-bot-docs/"
+repo_url: "https://github.com/NotFaithas/finschedule-bot-docs"
+repo_name: "NotFaithas/finschedule-bot-docs"
 
 theme:
   name: material
