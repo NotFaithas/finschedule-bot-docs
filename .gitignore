@@ -7,8 +7,10 @@ venv/
 __pycache__/
 *.pyc
 
-# Артефакты сборки MkDocs
+# Артефакты сборки MkDocs и локально генерируемые PDF/кэш
 site/
+docs/pdf/*.pdf
+.cache/
 
 # Системные и IDE файлы
 .DS_Store

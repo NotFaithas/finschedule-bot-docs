@@ -59,13 +59,21 @@
   --md-mermaid-sequence-actor-fg-color: var(--md-code-fg-color);
 }
 
+/* Компактные кнопки скачивания эталонных PDF по ГОСТ */
+.md-typeset .gost-pdf-btn {
+  font-size: 0.76rem;
+  padding: 0.45em 1.05em;
+  margin: 0.15rem 0.45rem 0.75rem 0;
+}
+
 /* Ознакомительная выгрузка страниц в PDF через Печать браузера (Ctrl+P) */
 @media print {
   .md-header,
   .md-tabs,
   .md-sidebar,
   .md-footer,
-  .md-top {
+  .md-top,
+  .gost-pdf-btn {
     display: none !important;
   }
 

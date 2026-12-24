@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Нормоконтроль, проверка ссылок и сборка MkDocs
+    name: Нормоконтроль, генерация PDF по ГОСТ и сборка MkDocs
     runs-on: ubuntu-latest
     steps:
       - name: Получение исходных текстов документации
@@ -29,13 +29,23 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Установка зависимостей сборки
-        run: pip install -r requirements.txt
+      - name: Установка системных шрифтов для вёрстки PDF по ГОСТ 19.106-78
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-liberation2 fonts-noto-color-emoji
+
+      - name: Установка зависимостей сборки и генератора PDF
+        run: |
+          pip install -r requirements.txt
+          which google-chrome || python -m playwright install --with-deps chromium
 
       - name: Автоматический нормоконтроль таблиц, Mermaid и реквизитов ЕСПД
         run: python scripts/validate_docs.py
 
-      - name: Строгая сборка сайта (контроль конфигурации и целостности ссылок)
+      - name: Автоматическая сборка эталонных PDF-документов по ГОСТ 19.104-78 / 19.106-78
+        run: python scripts/build_gost_pdf.py
+
+      - name: Строгая сборка портала (контроль конфигурации, наличия PDF и ссылок)
         run: mkdocs build --strict
 
       - name: Подготовка артефакта для GitHub Pages
